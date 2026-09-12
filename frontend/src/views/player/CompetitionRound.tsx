@@ -40,7 +40,10 @@ import { EditParticipantModal } from "../../components/competition/EditParticipa
 import { FullScorecardModal } from "../../components/score-entry/FullScorecardModal";
 import { formatCourseFromTeeTime } from "@/utils/courseFormatting";
 import { distributeHandicapStrokes } from "../../utils/handicapCalculations";
-import { getActiveHoleNumbers, normalizeRoundType } from "../../utils/roundType";
+import {
+  getActiveHoleNumbers,
+  normalizeRoundType,
+} from "../../utils/roundType";
 import type { TeeTime } from "../../api/tee-times";
 
 type TabType = "score" | "leaderboard" | "teams" | "participants";
@@ -111,6 +114,40 @@ export default function CompetitionRound() {
     selectedParticipantId,
   });
 
+  // Fetch leaderboard with details for net scoring (tour competitions)
+  const { data: leaderboardWithDetails, refetch: refetchLeaderboardDetails } =
+    useCompetitionLeaderboardWithDetails(
+      competitionId ? parseInt(competitionId) : 0,
+    );
+
+  // Doped leaderboard for competitions that use a doped handicap
+  const showDopedToggle = !!competition?.use_doped_handicap;
+  const [leaderboardVariant, setLeaderboardVariant] = useState<
+    "normal" | "doped"
+  >("normal");
+  const {
+    data: dopedLeaderboardWithDetails,
+    isLoading: dopedLeaderboardLoading,
+    refetch: refetchDopedLeaderboard,
+  } = useCompetitionLeaderboardWithDetails(
+    competitionId ? parseInt(competitionId) : 0,
+    { variant: "doped", enabled: showDopedToggle },
+  );
+
+  // Keep the detailed and doped leaderboards in step with the periodic sync
+  const refetchAllLeaderboards = useCallback(async () => {
+    await Promise.all([
+      refetchLeaderboard(),
+      refetchLeaderboardDetails(),
+      showDopedToggle ? refetchDopedLeaderboard() : Promise.resolve(),
+    ]);
+  }, [
+    refetchLeaderboard,
+    refetchLeaderboardDetails,
+    refetchDopedLeaderboard,
+    showDopedToggle,
+  ]);
+
   const {
     syncStatus,
     handleScoreUpdate,
@@ -121,7 +158,7 @@ export default function CompetitionRound() {
     teeTimeId,
     activeTab,
     refetchTeeTime,
-    refetchLeaderboard,
+    refetchLeaderboard: refetchAllLeaderboards,
     refetchTeamLeaderboard,
     refetchTeeTimes,
     updateScoreMutation,
@@ -130,11 +167,6 @@ export default function CompetitionRound() {
 
   // Keep series teams for potential future use
   useSeriesTeams(competition?.series_id || 0);
-
-  // Fetch leaderboard with details for net scoring (tour competitions)
-  const { data: leaderboardWithDetails } = useCompetitionLeaderboardWithDetails(
-    competitionId ? parseInt(competitionId) : 0
-  );
 
   // Build net scoring data map for tour competitions
   const netScoringData = useMemo(() => {
@@ -193,7 +225,7 @@ export default function CompetitionRound() {
   const roundType = normalizeRoundType(competition?.round_type);
   const activeHoles = useMemo(
     () => getActiveHoleNumbers(roundType),
-    [roundType]
+    [roundType],
   );
   const minActiveHole = activeHoles[0];
   const maxActiveHole = activeHoles[activeHoles.length - 1];
@@ -202,12 +234,15 @@ export default function CompetitionRound() {
   useEffect(() => {
     if (teeTime?.participants && teeTime.participants.length > 0) {
       // Ensure each participant has a valid score array before checking completion
-      const participantsWithScores = teeTime.participants.filter(
-        (p) => Array.isArray(p.score)
+      const participantsWithScores = teeTime.participants.filter((p) =>
+        Array.isArray(p.score),
       );
 
       if (participantsWithScores.length === teeTime.participants.length) {
-        const roundComplete = isRoundComplete(teeTime.participants, activeHoles);
+        const roundComplete = isRoundComplete(
+          teeTime.participants,
+          activeHoles,
+        );
         setIsReadyToFinalize(roundComplete);
       } else {
         setIsReadyToFinalize(false);
@@ -316,7 +351,7 @@ export default function CompetitionRound() {
   const handlePlayerNameClick = (
     participantId: string,
     currentName: string | null,
-    positionName: string
+    positionName: string,
   ) => {
     setEditingParticipant({
       id: participantId,
@@ -340,7 +375,7 @@ export default function CompetitionRound() {
           refetchTeeTime();
           setEditingParticipant(null);
         },
-      }
+      },
     );
   };
 
@@ -350,7 +385,7 @@ export default function CompetitionRound() {
       setCurrentHole(newHole);
       await handleHoleNavigationSync();
     },
-    [handleHoleNavigationSync]
+    [handleHoleNavigationSync],
   );
 
   // Use team leaderboard data directly
@@ -359,7 +394,7 @@ export default function CompetitionRound() {
   const totalParticipants = calculateTotalParticipants(teeTimes);
 
   const currentHoleData = courseData?.holes.find(
-    (h: { number: number; par: number }) => h.number === currentHole
+    (h: { number: number; par: number }) => h.number === currentHole,
   );
 
   const handleFinalize = () => {
@@ -381,7 +416,7 @@ export default function CompetitionRound() {
   // Check if any participant in the tee time is locked
   const isAnyParticipantLocked =
     teeTime?.participants?.some(
-      (participant: { is_locked: boolean }) => participant.is_locked
+      (participant: { is_locked: boolean }) => participant.is_locked,
     ) || false;
 
   if (competitionLoading)
@@ -420,7 +455,9 @@ export default function CompetitionRound() {
                   series_id: competition.series_id,
                   series_name: competition.series_name,
                   tour_id: competition.tour_id,
-                  scoring_format: leaderboardWithDetails?.scoringFormat ?? competition.scoring_format,
+                  scoring_format:
+                    leaderboardWithDetails?.scoringFormat ??
+                    competition.scoring_format,
                 }}
                 isTourCompetition={!!competition.tour_id}
                 netScoringData={netScoringData}
@@ -436,19 +473,89 @@ export default function CompetitionRound() {
         const leaderboardData = competition?.tour_id
           ? leaderboardWithDetails?.entries
           : leaderboard;
+        const dopedActive = showDopedToggle && leaderboardVariant === "doped";
+        const variantToggle = showDopedToggle ? (
+          <div className="flex rounded-lg overflow-hidden border border-soft-grey w-fit mx-4 mt-4">
+            <button
+              onClick={() => setLeaderboardVariant("normal")}
+              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+                !dopedActive
+                  ? "bg-turf text-scorecard"
+                  : "bg-scorecard text-charcoal hover:bg-rough/30"
+              }`}
+            >
+              Normal
+            </button>
+            <button
+              onClick={() => {
+                setLeaderboardVariant("doped");
+                refetchDopedLeaderboard();
+              }}
+              className={`px-3 py-1.5 text-sm font-medium transition-colors border-l border-soft-grey ${
+                dopedActive
+                  ? "bg-turf text-scorecard"
+                  : "bg-scorecard text-charcoal hover:bg-rough/30"
+              }`}
+            >
+              Doped
+            </button>
+          </div>
+        ) : null;
+        if (dopedActive) {
+          return (
+            <div className="h-full flex flex-col bg-scorecard">
+              {variantToggle}
+              <div className="flex-1 min-h-0">
+                <LeaderboardComponent
+                  leaderboard={dopedLeaderboardWithDetails?.entries}
+                  leaderboardLoading={dopedLeaderboardLoading}
+                  onParticipantClick={handleParticipantClick}
+                  isRoundView={true}
+                  isTourCompetition={!!competition?.tour_id}
+                  scoringMode={
+                    dopedLeaderboardWithDetails?.scoringMode ??
+                    leaderboardWithDetails?.scoringMode
+                  }
+                  scoringFormat={
+                    dopedLeaderboardWithDetails?.scoringFormat ??
+                    leaderboardWithDetails?.scoringFormat
+                  }
+                  teeInfo={
+                    dopedLeaderboardWithDetails?.tee ??
+                    leaderboardWithDetails?.tee
+                  }
+                  categoryTees={
+                    dopedLeaderboardWithDetails?.categoryTees ??
+                    leaderboardWithDetails?.categoryTees
+                  }
+                  categories={
+                    dopedLeaderboardWithDetails?.categories ??
+                    leaderboardWithDetails?.categories
+                  }
+                  dopedMode
+                />
+              </div>
+            </div>
+          );
+        }
         return (
-          <LeaderboardComponent
-            leaderboard={leaderboardData}
-            leaderboardLoading={leaderboardLoading}
-            onParticipantClick={handleParticipantClick}
-            isRoundView={true}
-            isTourCompetition={!!competition?.tour_id}
-            scoringMode={leaderboardWithDetails?.scoringMode}
-            scoringFormat={leaderboardWithDetails?.scoringFormat}
-            teeInfo={leaderboardWithDetails?.tee}
-            categoryTees={leaderboardWithDetails?.categoryTees}
-            categories={leaderboardWithDetails?.categories}
-          />
+          <div className="h-full flex flex-col bg-scorecard">
+            {variantToggle}
+            <div className="flex-1 min-h-0">
+              <LeaderboardComponent
+                leaderboard={leaderboardData}
+                leaderboardLoading={leaderboardLoading}
+                onParticipantClick={handleParticipantClick}
+                isRoundView={true}
+                isTourCompetition={!!competition?.tour_id}
+                scoringMode={leaderboardWithDetails?.scoringMode}
+                scoringFormat={leaderboardWithDetails?.scoringFormat}
+                teeInfo={leaderboardWithDetails?.tee}
+                categoryTees={leaderboardWithDetails?.categoryTees}
+                categories={leaderboardWithDetails?.categories}
+              />
+            </div>
+          </div>
         );
 
       case "teams":
@@ -546,7 +653,11 @@ export default function CompetitionRound() {
         participant={scorecardParticipantData}
         course={scorecardCourseData}
         onClose={handleCloseScorecardModal}
-        scoringFormat={leaderboardWithDetails?.scoringFormat ?? competition?.scoring_format ?? undefined}
+        scoringFormat={
+          leaderboardWithDetails?.scoringFormat ??
+          competition?.scoring_format ??
+          undefined
+        }
       />
 
       {/* Participant Editing Modal */}
