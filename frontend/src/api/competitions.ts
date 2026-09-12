@@ -60,6 +60,7 @@ export interface LeaderboardEntry {
   netTotalShots?: number;
   netRelativeToPar?: number;
   courseHandicap?: number;
+  playingHandicap18?: number; // full 18-hole playing handicap for display
   handicapStrokesPerHole?: number[];
   stablefordPoints?: number;
   netStablefordPoints?: number;

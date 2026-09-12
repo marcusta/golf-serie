@@ -170,6 +170,9 @@ interface TeamGroup {
  */
 interface HandicapInfo {
   courseHandicap?: number;
+  // Full 18-hole playing handicap (allowance and doped strokes applied),
+  // regardless of how many holes the round covers. Display only.
+  playingHandicap18?: number;
   handicapStrokesPerHole?: number[];
 }
 
@@ -427,8 +430,12 @@ export class LeaderboardService {
         handicapIndex,
         context.handicapAllowance
       );
+      const exactPlayingHandicap = roundToOneDecimal(
+        basePlayingHandicap + dopedStrokes
+      );
       return {
-        courseHandicap: roundToOneDecimal(basePlayingHandicap + dopedStrokes),
+        courseHandicap: exactPlayingHandicap,
+        playingHandicap18: exactPlayingHandicap,
       };
     }
 
@@ -462,7 +469,11 @@ export class LeaderboardService {
       context.activeHoleIndices
     );
 
-    return { courseHandicap, handicapStrokesPerHole };
+    return {
+      courseHandicap,
+      playingHandicap18: fullCourseHandicap,
+      handicapStrokesPerHole,
+    };
   }
 
   private buildManualScoreEntry(
@@ -500,6 +511,7 @@ export class LeaderboardService {
       stablefordPoints: undefined,
       netStablefordPoints: undefined,
       courseHandicap: handicapInfo.courseHandicap,
+      playingHandicap18: handicapInfo.playingHandicap18,
       handicapStrokesPerHole: handicapInfo.handicapStrokesPerHole,
       ...this.buildDopedEntryFields(participant, handicapInfo, context),
       isDNF: false,
@@ -587,6 +599,7 @@ export class LeaderboardService {
       stablefordPoints,
       netStablefordPoints,
       courseHandicap: handicapInfo.courseHandicap,
+      playingHandicap18: handicapInfo.playingHandicap18,
       handicapStrokesPerHole: handicapInfo.handicapStrokesPerHole,
       ...this.buildDopedEntryFields(participant, handicapInfo, context),
       isDNF,

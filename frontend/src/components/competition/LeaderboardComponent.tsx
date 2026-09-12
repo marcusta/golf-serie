@@ -484,9 +484,9 @@ export function LeaderboardComponent({
                               <span className="text-xs text-turf font-primary">
                                 HCP {entry.participant.handicap_index.toFixed(1)}
                               </span>
-                              {(entry.doped_course_handicap ?? entry.courseHandicap) !== undefined && (
+                              {(entry.playingHandicap18 ?? entry.doped_course_handicap ?? entry.courseHandicap) !== undefined && (
                                 <span className="text-xs bg-coral/20 text-coral px-1 py-0.5 rounded font-medium font-primary">
-                                  PH {dopedMode ? (entry.doped_course_handicap ?? entry.courseHandicap) : entry.courseHandicap}
+                                  PH {entry.playingHandicap18 ?? (dopedMode ? (entry.doped_course_handicap ?? entry.courseHandicap) : entry.courseHandicap)}
                                   {dopedMode && entry.doped_handicap != null && (
                                     <> ({formatSignedDecimal(entry.doped_handicap)})</>
                                   )}
@@ -698,9 +698,9 @@ export function LeaderboardComponent({
                                 <span className="text-xs text-turf font-primary">
                                   HCP {entry.participant.handicap_index.toFixed(1)}
                                 </span>
-                                {(entry.doped_course_handicap ?? entry.courseHandicap) !== undefined && (
+                                {(entry.playingHandicap18 ?? entry.doped_course_handicap ?? entry.courseHandicap) !== undefined && (
                                   <span className="text-xs bg-coral/20 text-coral px-1.5 py-0.5 rounded font-medium font-primary">
-                                    PH {dopedMode ? (entry.doped_course_handicap ?? entry.courseHandicap) : entry.courseHandicap}
+                                    PH {entry.playingHandicap18 ?? (dopedMode ? (entry.doped_course_handicap ?? entry.courseHandicap) : entry.courseHandicap)}
                                     {dopedMode && entry.doped_handicap != null && (
                                       <> ({formatSignedDecimal(entry.doped_handicap)})</>
                                     )}
