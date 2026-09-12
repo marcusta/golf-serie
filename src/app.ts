@@ -142,6 +142,12 @@ export function createApp(db: Database): Hono {
     await next();
   });
 
+  // API responses must never be reused from the browser HTTP cache
+  app.use("/api/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+
   // Add auth middleware to attach user to context
   app.use("*", createAuthMiddleware(authService));
 

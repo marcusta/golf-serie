@@ -44,6 +44,7 @@ export function useCourse(id: number) {
       }
       return response.json();
     },
+    enabled: id > 0,
   });
 }
 
