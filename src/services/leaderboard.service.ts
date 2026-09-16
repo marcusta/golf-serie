@@ -61,6 +61,7 @@ interface CompetitionRow {
   handicap_allowance?: number | null;
   use_doped_handicap?: number;
   exclude_from_doped_handicap?: number;
+  team_drop_worst_count?: number | null;
 }
 
 interface TeeRow {
@@ -162,6 +163,7 @@ interface TeamGroup {
   totalRelativeScore: number;
   maxHolesCompleted: number;
   startTime: string | null;
+  droppedParticipantIds: number[];
 }
 
 /**
@@ -253,7 +255,8 @@ export class LeaderboardService {
     return this.transformLeaderboardToTeamLeaderboard(
       leaderboard,
       numberOfTeams,
-      competition.points_multiplier || 1
+      competition.points_multiplier || 1,
+      competition.team_drop_worst_count || 0
     );
   }
 
@@ -1264,10 +1267,14 @@ export class LeaderboardService {
   private transformLeaderboardToTeamLeaderboard(
     leaderboard: LeaderboardEntry[],
     numberOfTeams: number,
-    pointsMultiplier: number = 1
+    pointsMultiplier: number = 1,
+    dropWorstCount: number = 0
   ): TeamLeaderboardEntry[] {
     // 1. Group participants by team
     const teamGroups = this.groupParticipantsByTeam(leaderboard);
+
+    // 1b. Leave the worst N counted rounds out of each team's sum
+    this.dropWorstTeamRounds(teamGroups, dropWorstCount);
 
     // 2. Populate start times
     this.populateTeamStartTimes(teamGroups);
@@ -1298,6 +1305,7 @@ export class LeaderboardService {
           totalRelativeScore: 0,
           maxHolesCompleted: 0,
           startTime: null,
+          droppedParticipantIds: [],
         };
       }
 
@@ -1317,6 +1325,37 @@ export class LeaderboardService {
 
       return acc;
     }, {} as Record<number, TeamGroup>);
+  }
+
+  /**
+   * Remove the worst `dropWorstCount` counted rounds from each team's totals.
+   * Only rounds that count (started, no invalid hole) are candidates. A round
+   * that is not started or has an invalid hole is already outside the sum and
+   * does not use up a drop. Ties on relative score drop the round with more shots.
+   */
+  private dropWorstTeamRounds(teamGroups: Record<number, TeamGroup>, dropWorstCount: number): void {
+    if (dropWorstCount <= 0) return;
+
+    Object.values(teamGroups).forEach((team) => {
+      const counted = team.participants
+        .filter((p) => p.holesPlayed > 0 && !hasInvalidHole(p.participant.score))
+        .sort((a, b) => b.relativeToPar - a.relativeToPar || b.totalShots - a.totalShots);
+
+      const dropped = counted.slice(0, dropWorstCount);
+      for (const entry of dropped) {
+        team.totalShots -= entry.totalShots;
+        team.totalRelativeScore -= entry.relativeToPar;
+        team.droppedParticipantIds.push(entry.participant.id);
+      }
+    });
+  }
+
+  private isCountedTeamRound(team: TeamGroup, entry: LeaderboardEntry): boolean {
+    return (
+      entry.holesPlayed > 0 &&
+      !hasInvalidHole(entry.participant.score) &&
+      !team.droppedParticipantIds.includes(entry.participant.id)
+    );
   }
 
   private populateTeamStartTimes(teamGroups: Record<number, TeamGroup>): void {
@@ -1367,12 +1406,12 @@ export class LeaderboardService {
 
   private compareTeamIndividualScores(a: TeamGroup, b: TeamGroup): number {
     const sortedScoresA = a.participants
-      .filter((p) => p.holesPlayed > 0 && !hasInvalidHole(p.participant.score))
+      .filter((p) => this.isCountedTeamRound(a, p))
       .map((p) => p.relativeToPar)
       .sort((x, y) => x - y);
 
     const sortedScoresB = b.participants
-      .filter((p) => p.holesPlayed > 0 && !hasInvalidHole(p.participant.score))
+      .filter((p) => this.isCountedTeamRound(b, p))
       .map((p) => p.relativeToPar)
       .sort((x, y) => x - y);
 
@@ -1415,6 +1454,7 @@ export class LeaderboardService {
         totalRelativeScore: anyStarted ? team.totalRelativeScore : null,
         totalShots: anyStarted ? team.totalShots : null,
         teamPoints: null,
+        droppedParticipantIds: team.droppedParticipantIds,
       };
     });
   }

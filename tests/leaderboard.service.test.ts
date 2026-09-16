@@ -91,12 +91,13 @@ describe("LeaderboardService", () => {
       pointsMultiplier?: number;
       isResultsFinal?: boolean;
       roundType?: "full_18" | "front_9" | "back_9";
+      teamDropWorstCount?: number;
     } = {}
   ) => {
     return db
       .prepare(
-        `INSERT INTO competitions (name, date, course_id, tour_id, tee_id, scoring_format, start_mode, open_end, points_multiplier, is_results_final, round_type)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`
+        `INSERT INTO competitions (name, date, course_id, tour_id, tee_id, scoring_format, start_mode, open_end, points_multiplier, is_results_final, round_type, team_drop_worst_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`
       )
       .get(
         name,
@@ -109,7 +110,8 @@ describe("LeaderboardService", () => {
         options.openEnd || null,
         options.pointsMultiplier || 1,
         options.isResultsFinal ? 1 : 0,
-        options.roundType || "full_18"
+        options.roundType || "full_18",
+        options.teamDropWorstCount ?? 0
       ) as { id: number; name: string };
   };
 
@@ -1342,6 +1344,85 @@ describe("LeaderboardService", () => {
 
       expect(teamLeaderboard[0].status).toBe("NOT_STARTED");
       expect(teamLeaderboard[0].totalRelativeScore).toBeNull();
+    });
+  });
+
+  describe("getTeamLeaderboard with team_drop_worst_count", () => {
+    const setupTeams = (dropWorst: number) => {
+      const course = createTestCourse("Test Course", standardPars);
+      const competition = createTestCompetition("Final", "2024-01-15", course.id, {
+        teamDropWorstCount: dropWorst,
+      });
+      const teeTime = createTestTeeTime(competition.id, "08:00");
+      const teamA = createTestTeam("Team A");
+      const teamB = createTestTeam("Team B");
+
+      // Team A: -2, +1, +9  -> raw +8, drop worst -> -1
+      createTestParticipant(teeTime.id, teamA.id, createTestPlayer("A1").id, {
+        score: createScoreWithRelative(-2), isLocked: true,
+      });
+      createTestParticipant(teeTime.id, teamA.id, createTestPlayer("A2").id, {
+        score: createScoreWithRelative(1), isLocked: true,
+      });
+      createTestParticipant(teeTime.id, teamA.id, createTestPlayer("A3").id, {
+        score: createScoreWithRelative(9), isLocked: true,
+      });
+
+      // Team B: 0, +2, +3 -> raw +5, drop worst -> +2
+      createTestParticipant(teeTime.id, teamB.id, createTestPlayer("B1").id, {
+        score: createEvenParScore(), isLocked: true,
+      });
+      createTestParticipant(teeTime.id, teamB.id, createTestPlayer("B2").id, {
+        score: createScoreWithRelative(2), isLocked: true,
+      });
+      createTestParticipant(teeTime.id, teamB.id, createTestPlayer("B3").id, {
+        score: createScoreWithRelative(3), isLocked: true,
+      });
+
+      return { competition, teamA, teamB, teeTime };
+    };
+
+    test("default 0 sums every round", async () => {
+      const { competition, teamB } = setupTeams(0);
+      const teams = await service.getTeamLeaderboard(competition.id);
+      expect(teams[0].teamId).toBe(teamB.id);
+      expect(teams[0].totalRelativeScore).toBe(5);
+      expect(teams[1].totalRelativeScore).toBe(8);
+      expect(teams[0].droppedParticipantIds).toEqual([]);
+    });
+
+    test("drop 1 leaves the worst round out of each team and reorders", async () => {
+      const { competition, teamA } = setupTeams(1);
+      const teams = await service.getTeamLeaderboard(competition.id);
+      expect(teams[0].teamId).toBe(teamA.id);
+      expect(teams[0].totalRelativeScore).toBe(-1);
+      expect(teams[0].totalShots).toBe(72 * 2 - 1);
+      expect(teams[0].droppedParticipantIds).toHaveLength(1);
+      expect(teams[1].totalRelativeScore).toBe(2);
+      expect(teams[0].teamPoints).toBe(4); // 2 teams: 1st = n + 2
+    });
+
+    test("an invalid round does not use up the drop", async () => {
+      const { competition, teamA, teeTime } = setupTeams(1);
+      const invalid = createScoreWithRelative(20);
+      invalid[3] = -1;
+      createTestParticipant(teeTime.id, teamA.id, createTestPlayer("A4").id, {
+        score: invalid, isLocked: true,
+      });
+      const teams = await service.getTeamLeaderboard(competition.id);
+      const a = teams.find((t) => t.teamId === teamA.id)!;
+      // invalid round already outside the sum; +9 is still the dropped round
+      expect(a.totalRelativeScore).toBe(-1);
+      expect(a.droppedParticipantIds).toHaveLength(1);
+    });
+
+    test("drop count larger than the team leaves an empty sum", async () => {
+      const { competition, teamA } = setupTeams(5);
+      const teams = await service.getTeamLeaderboard(competition.id);
+      const a = teams.find((t) => t.teamId === teamA.id)!;
+      expect(a.totalRelativeScore).toBe(0);
+      expect(a.totalShots).toBe(0);
+      expect(a.droppedParticipantIds).toHaveLength(3);
     });
   });
 });

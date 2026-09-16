@@ -426,6 +426,10 @@ export class CompetitionService {
       updates.push("exclude_from_doped_handicap = ?");
       values.push(data.exclude_from_doped_handicap ? 1 : 0);
     }
+    if (data.team_drop_worst_count !== undefined) {
+      updates.push("team_drop_worst_count = ?");
+      values.push(data.team_drop_worst_count);
+    }
 
     return { updates, values };
   }
@@ -498,8 +502,8 @@ export class CompetitionService {
 
   private insertCompetitionRow(data: CreateCompetitionDto): Competition {
     const stmt = this.db.prepare(`
-      INSERT INTO competitions (name, date, course_id, series_id, tour_id, tee_id, point_template_id, scoring_format, manual_entry_format, points_multiplier, venue_type, start_mode, open_start, open_end, round_type, self_organize, handicap_mode, handicap_allowance, use_doped_handicap, exclude_from_doped_handicap, owner_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO competitions (name, date, course_id, series_id, tour_id, tee_id, point_template_id, scoring_format, manual_entry_format, points_multiplier, venue_type, start_mode, open_start, open_end, round_type, self_organize, handicap_mode, handicap_allowance, use_doped_handicap, exclude_from_doped_handicap, team_drop_worst_count, owner_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       RETURNING *
     `);
     const row = stmt.get(
@@ -523,6 +527,7 @@ export class CompetitionService {
       data.handicap_allowance ?? 100,
       data.use_doped_handicap ? 1 : 0,
       data.exclude_from_doped_handicap ? 1 : 0,
+      data.team_drop_worst_count ?? 0,
       data.owner_id || null
     ) as Competition;
     return this.convertCompetitionFlags(row);

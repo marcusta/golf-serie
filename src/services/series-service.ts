@@ -36,6 +36,7 @@ interface CompetitionRow {
   tour_id: number | null;
   manual_entry_format: string;
   points_multiplier: number;
+  team_drop_worst_count: number;
   venue_type: string;
   start_mode: string;
   open_start: string | null;
@@ -74,6 +75,7 @@ interface CompetitionWithCourse {
   tour_id: number | null;
   manual_entry_format: string;
   points_multiplier: number;
+  team_drop_worst_count: number;
   venue_type: string;
   start_mode: string;
   open_start: string | null;
@@ -142,6 +144,7 @@ export class SeriesService {
       tour_id: row.tour_id,
       manual_entry_format: row.manual_entry_format,
       points_multiplier: row.points_multiplier,
+      team_drop_worst_count: row.team_drop_worst_count ?? 0,
       venue_type: row.venue_type,
       start_mode: row.start_mode,
       open_start: row.open_start,

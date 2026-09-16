@@ -282,6 +282,7 @@ export function TeamResultComponent({
                           const playerStatus = getPlayerStatus(player);
                           const playerProgress = getPlayerDisplayProgress(player);
                           const isRoundInvalid = player.participant.score.includes(-1);
+                          const isDropped = team.droppedParticipantIds?.includes(player.participant.id) ?? false;
 
                           return (
                             <button
@@ -310,6 +311,11 @@ export function TeamResultComponent({
                                     ? `${player.participant.player_name} (${player.participant.position_name})`
                                     : player.participant.position_name}
                                 </span>
+                                {isDropped && (
+                                  <span className="text-[10px] uppercase tracking-wide text-charcoal/50 bg-gray-200 rounded px-1.5 py-0.5">
+                                    Not counted
+                                  </span>
+                                )}
                               </div>
 
                               <div className="flex items-center gap-4 text-sm">
@@ -324,6 +330,8 @@ export function TeamResultComponent({
                                       className={`font-bold w-8 text-right ${
                                         isRoundInvalid
                                           ? "text-charcoal/40"
+                                          : isDropped
+                                          ? "text-charcoal/40 line-through"
                                           : getToParColor(player.relativeToPar)
                                       }`}
                                     >

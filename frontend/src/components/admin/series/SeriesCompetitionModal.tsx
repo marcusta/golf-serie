@@ -53,6 +53,7 @@ const seriesCompetitionSchema = z
     course_id: z.string().min(1, "Course is required"),
     tee_id: z.string().optional(),
     points_multiplier: z.string(),
+    team_drop_worst_count: z.string(),
     venue_type: z.enum(["outdoor", "indoor"] as const),
     start_mode: z.enum(["scheduled", "open"] as const),
     open_start: z.string().optional(),
@@ -79,6 +80,16 @@ const seriesCompetitionSchema = z
     {
       message: "Points multiplier must be 0 or greater",
       path: ["points_multiplier"],
+    }
+  )
+  .refine(
+    (data) => {
+      const num = parseInt(data.team_drop_worst_count, 10);
+      return Number.isInteger(num) && num >= 0;
+    },
+    {
+      message: "Must be a whole number, 0 or greater",
+      path: ["team_drop_worst_count"],
     }
   );
 
@@ -116,6 +127,7 @@ export function SeriesCompetitionModal({
       course_id: "",
       tee_id: "",
       points_multiplier: "1",
+      team_drop_worst_count: "0",
       venue_type: "outdoor",
       start_mode: "scheduled",
       open_start: "",
@@ -134,6 +146,7 @@ export function SeriesCompetitionModal({
           course_id: competition.course_id?.toString() || "",
           tee_id: competition.tee_id?.toString() || "",
           points_multiplier: (competition.points_multiplier || 1).toString(),
+          team_drop_worst_count: (competition.team_drop_worst_count ?? 0).toString(),
           venue_type: competition.venue_type || "outdoor",
           start_mode: competition.start_mode || "scheduled",
           open_start: toDatetimeLocal(competition.open_start),
@@ -146,6 +159,7 @@ export function SeriesCompetitionModal({
           course_id: "",
           tee_id: "",
           points_multiplier: "1",
+          team_drop_worst_count: "0",
           venue_type: "outdoor",
           start_mode: "scheduled",
           open_start: "",
@@ -169,6 +183,7 @@ export function SeriesCompetitionModal({
       tee_id: data.tee_id ? parseInt(data.tee_id) : undefined,
       series_id: seriesId,
       points_multiplier: parseFloat(data.points_multiplier),
+      team_drop_worst_count: parseInt(data.team_drop_worst_count, 10),
       venue_type: data.venue_type,
       start_mode: data.start_mode,
       open_start:
@@ -339,6 +354,30 @@ export function SeriesCompetitionModal({
                     </FormControl>
                     <FormDescription>
                       Multiplier for team points (e.g., 2 = double points)
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Worst rounds excluded from team result */}
+              <FormField
+                control={form.control}
+                name="team_drop_worst_count"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Worst rounds excluded per team</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        {...field}
+                        disabled={isPending}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      How many of each team's worst player rounds are left out of the team result (0 = count every round)
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

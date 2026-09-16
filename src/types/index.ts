@@ -72,6 +72,8 @@ export interface Competition {
   // exclude_from_doped_handicap keeps this round out of the calculation.
   use_doped_handicap: boolean;
   exclude_from_doped_handicap: boolean;
+  // Series team result: how many of the worst player rounds in each team are left out of the sum.
+  team_drop_worst_count: number;
   created_at: string;
   updated_at: string;
   is_results_final?: boolean;
@@ -161,6 +163,7 @@ export interface CreateCompetitionDto {
   handicap_allowance?: number;
   use_doped_handicap?: boolean;
   exclude_from_doped_handicap?: boolean;
+  team_drop_worst_count?: number;
   owner_id?: number;
 }
 
@@ -185,6 +188,7 @@ export interface UpdateCompetitionDto {
   handicap_allowance?: number;
   use_doped_handicap?: boolean;
   exclude_from_doped_handicap?: boolean;
+  team_drop_worst_count?: number;
 }
 
 export interface TeeTime {
@@ -373,6 +377,7 @@ export interface TeamLeaderboardEntry {
   totalShots: number | null; // Null if not started.
   teamPoints: number | null; // Null if not started.
   startTime: string | null; // Start time from tee time data
+  droppedParticipantIds: number[]; // Player rounds left out of the team sum (worst rounds rule)
 }
 
 export interface Document {

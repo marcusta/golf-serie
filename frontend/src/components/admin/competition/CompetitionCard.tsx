@@ -111,6 +111,13 @@ export function CompetitionCard({
               </span>
             )}
 
+            {(competition.team_drop_worst_count ?? 0) > 0 && (
+              <span className="flex items-center gap-1 text-orange-600">
+                <Star className="h-4 w-4" />
+                Drop worst {competition.team_drop_worst_count}
+              </span>
+            )}
+
             {categoryCount !== undefined && categoryCount > 0 && (
               <span className="flex items-center gap-1 text-purple-600">
                 <Users className="h-4 w-4" />

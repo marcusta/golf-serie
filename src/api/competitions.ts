@@ -23,6 +23,7 @@ const createCompetitionSchema = z.object({
   handicap_allowance: z.number().min(0).max(200).optional(),
   use_doped_handicap: z.boolean().optional(),
   exclude_from_doped_handicap: z.boolean().optional(),
+  team_drop_worst_count: z.number().int().min(0).optional(),
   owner_id: z.number().positive().optional(),
 });
 
@@ -47,6 +48,7 @@ const updateCompetitionSchema = z.object({
   handicap_allowance: z.number().min(0).max(200).optional(),
   use_doped_handicap: z.boolean().optional(),
   exclude_from_doped_handicap: z.boolean().optional(),
+  team_drop_worst_count: z.number().int().min(0).optional(),
 });
 
 export function createCompetitionsApi(competitionService: CompetitionService) {

@@ -32,6 +32,8 @@ export interface Competition {
   // Doped handicap side bet (only meaningful when the tour has it enabled)
   use_doped_handicap?: boolean;
   exclude_from_doped_handicap?: boolean;
+  // Series team result: worst player rounds per team left out of the sum
+  team_drop_worst_count?: number;
   created_at: string;
   updated_at: string;
   participant_count: number;
@@ -131,6 +133,7 @@ export interface TeamLeaderboardEntry {
   totalShots: number | null; // Null if not started.
   teamPoints: number | null; // Null if not started.
   startTime: string | null; // Start time from tee time data
+  droppedParticipantIds?: number[]; // Rounds left out of the team sum (worst rounds rule)
 }
 
 export function useCompetitions() {
@@ -277,6 +280,7 @@ export interface CreateCompetitionDto {
   handicap_allowance?: number;
   use_doped_handicap?: boolean;
   exclude_from_doped_handicap?: boolean;
+  team_drop_worst_count?: number;
 }
 
 export interface UpdateCompetitionDto {
@@ -300,6 +304,7 @@ export interface UpdateCompetitionDto {
   handicap_allowance?: number;
   use_doped_handicap?: boolean;
   exclude_from_doped_handicap?: boolean;
+  team_drop_worst_count?: number;
 }
 
 export function useCreateCompetition() {
