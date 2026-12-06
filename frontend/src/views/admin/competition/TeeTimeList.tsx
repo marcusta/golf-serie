@@ -9,6 +9,8 @@ import {
   FileEdit,
   QrCode,
 } from "lucide-react";
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
 import { formatSignedDecimal } from "@/utils/formatSignedDecimal";
 import type { TeeTime, TeeTimeParticipant } from "../../../api/tee-times";
 import type { TourEnrollment } from "../../../api/tours";
@@ -95,8 +97,20 @@ export function TeeTimeList({
         data: { start_hole: startHole },
       });
       await onRefetch();
-    } catch (err) {
+    } catch {
       showError("Failed to update start hole. Please try again.");
+    }
+  };
+
+  const handleUpdateHittingBay = async (teeTimeId: number, hittingBay: number) => {
+    try {
+      await updateTeeTimeMutation.mutateAsync({
+        id: teeTimeId,
+        data: { hitting_bay: hittingBay },
+      });
+      await onRefetch();
+    } catch {
+      showError("Failed to update bay. Please try again.");
     }
   };
 
@@ -121,6 +135,7 @@ export function TeeTimeList({
             tourEnrollments={tourEnrollments}
             onDelete={handleDeleteTeeTime}
             onUpdateStartHole={handleUpdateStartHole}
+            onUpdateHittingBay={handleUpdateHittingBay}
             onEditHandicap={onEditHandicap}
             onEditScore={onEditScore}
             onDQ={onDQ}
@@ -150,6 +165,7 @@ interface TeeTimeCardProps {
   tourEnrollments?: TourEnrollment[];
   onDelete: (id: number) => void;
   onUpdateStartHole: (id: number, startHole: number) => void;
+  onUpdateHittingBay: (id: number, hittingBay: number) => void;
   onEditHandicap: (participant: {
     id: number;
     name: string;
@@ -166,6 +182,43 @@ interface TeeTimeCardProps {
   unlockParticipantMutation: ReturnType<typeof useUnlockParticipant>;
 }
 
+function HittingBayInput({
+  value,
+  onCommit,
+}: {
+  value?: number;
+  onCommit: (bay: number) => void;
+}) {
+  const [draft, setDraft] = useState(value?.toString() ?? "");
+
+  const commit = () => {
+    const bay = parseInt(draft);
+    if (!Number.isInteger(bay) || bay < 1) {
+      setDraft(value?.toString() ?? "");
+      return;
+    }
+    if (bay !== value) onCommit(bay);
+  };
+
+  return (
+    <>
+      <label className="text-sm text-gray-600">Bay:</label>
+      <Input
+        type="number"
+        min={1}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+        className="h-8 w-[72px]"
+        aria-label="Hitting bay"
+      />
+    </>
+  );
+}
+
 function TeeTimeCard({
   teeTime,
   competition,
@@ -173,6 +226,7 @@ function TeeTimeCard({
   tourEnrollments,
   onDelete,
   onUpdateStartHole,
+  onUpdateHittingBay,
   onEditHandicap,
   onEditScore,
   onDQ,
@@ -210,6 +264,13 @@ function TeeTimeCard({
           </button>
         </div>
         <div className="flex items-center gap-2">
+          {competition?.venue_type === "indoor" && (
+            <HittingBayInput
+              key={teeTime.hitting_bay ?? "none"}
+              value={teeTime.hitting_bay}
+              onCommit={(bay) => onUpdateHittingBay(teeTime.id, bay)}
+            />
+          )}
           {competition?.venue_type === "outdoor" && (
             <>
               <label className="text-sm text-gray-600">Start hole:</label>

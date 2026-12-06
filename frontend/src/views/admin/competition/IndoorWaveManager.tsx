@@ -8,7 +8,17 @@ import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
 interface Wave {
   time: string;
+  firstBay: number;
   numberOfBays: number;
+}
+
+function bayNumbers(wave: Wave): number[] {
+  return Array.from({ length: wave.numberOfBays }, (_, i) => wave.firstBay + i);
+}
+
+function bayRangeLabel(wave: Wave): string {
+  const bays = bayNumbers(wave);
+  return bays.length === 1 ? `Bay ${bays[0]}` : `Bay ${bays[0]}-${bays[bays.length - 1]}`;
 }
 
 interface IndoorWaveManagerProps {
@@ -22,6 +32,7 @@ export function IndoorWaveManager({
 }: IndoorWaveManagerProps) {
   const [waves, setWaves] = useState<Wave[]>([]);
   const [newWaveTime, setNewWaveTime] = useState("");
+  const [newWaveFirstBay, setNewWaveFirstBay] = useState(1);
   const [newWaveNumberOfBays, setNewWaveNumberOfBays] = useState(1);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -31,9 +42,12 @@ export function IndoorWaveManager({
 
   const handleAddWave = () => {
     if (!newWaveTime) return;
-    setWaves([...waves, { time: newWaveTime, numberOfBays: newWaveNumberOfBays }]);
+    setWaves([
+      ...waves,
+      { time: newWaveTime, firstBay: newWaveFirstBay, numberOfBays: newWaveNumberOfBays },
+    ]);
+    // Keep first bay and bay count: later waves usually use the same bays.
     setNewWaveTime("");
-    setNewWaveNumberOfBays(1);
   };
 
   const handleRemoveWave = (index: number) => {
@@ -44,7 +58,7 @@ export function IndoorWaveManager({
     if (!competitionId || waves.length === 0) return;
 
     const totalBays = waves.reduce((sum, wave) => sum + wave.numberOfBays, 0);
-    const wavesList = waves.map(w => `${w.time} (${w.numberOfBays} bays)`).join(', ');
+    const wavesList = waves.map(w => `${w.time} (${bayRangeLabel(w)})`).join(', ');
 
     const shouldCreate = await confirm({
       title: "Create bay slots?",
@@ -57,7 +71,7 @@ export function IndoorWaveManager({
     try {
       // Create a tee_time record for each wave+bay combination
       for (const wave of waves) {
-        for (let bay = 1; bay <= wave.numberOfBays; bay++) {
+        for (const bay of bayNumbers(wave)) {
           await createTeeTimeMutation.mutateAsync({
             competitionId: parseInt(competitionId),
             teetime: wave.time,
@@ -87,13 +101,13 @@ export function IndoorWaveManager({
         Define Wave Times and Bays
       </h3>
       <p className="text-sm text-gray-600 mb-4">
-        Set up wave times and the number of bays for each wave. Participants will be assigned to specific bays later.
+        Set up wave times and which bays each wave uses (first bay and number of bays). Participants will be assigned to specific bays later.
       </p>
 
       {/* Add Wave Form */}
       <div className="bg-gray-50 rounded-lg p-4 mb-6">
         <h4 className="text-md font-semibold text-gray-900 mb-3">Add Wave</h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Wave Time
@@ -102,6 +116,18 @@ export function IndoorWaveManager({
               type="time"
               value={newWaveTime}
               onChange={(e) => setNewWaveTime(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              First Bay
+            </label>
+            <Input
+              type="number"
+              min={1}
+              max={50}
+              value={newWaveFirstBay}
+              onChange={(e) => setNewWaveFirstBay(Math.max(1, parseInt(e.target.value) || 1))}
             />
           </div>
           <div>
@@ -153,7 +179,7 @@ export function IndoorWaveManager({
                     </div>
                     <div className="text-sm text-gray-600">
                       {wave.numberOfBays} {wave.numberOfBays === 1 ? 'bay' : 'bays'}
-                      {' '}(Bay {Array.from({length: wave.numberOfBays}, (_, i) => i + 1).join(', ')})
+                      {' '}(Bay {bayNumbers(wave).join(', ')})
                     </div>
                   </div>
                 </div>
